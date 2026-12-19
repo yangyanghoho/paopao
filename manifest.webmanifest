@@ -1,0 +1,20 @@
+{
+  "name": "泡泡突击",
+  "short_name": "泡泡突击",
+  "description": "卡通泡泡糖风格的第一人称射击小游戏：守住十波泡泡怪，打败泡泡大王。键鼠、触屏、手柄都能玩。",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#ffd6ec",
+  "theme_color": "#ffd6ec",
+  "categories": ["games"],
+  "icons": [
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

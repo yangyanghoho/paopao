@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="泡泡突击：糖果积木岛上的蛋仔风第一人称射击小游戏，电脑键鼠、手机触屏和手柄都能玩，可离线。">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="泡泡突击">
+  <meta name="theme-color" content="#ffd6ec">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <style>
+    html { background: #ffd6ec; }
+    html[data-theme="dark"] { background: #2a1748; }
+    body { opacity: 0; }
+  </style>
+  <link rel="stylesheet" href="css/style.css">
+  <title>泡泡突击</title>
+  <script>
+    (function () {
+      var t = "auto";
+      try { t = (JSON.parse(localStorage.getItem("paopao.v1") || "{}").set || {}).theme || "auto"; } catch (e) {}
+      if (t === "auto") t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      document.documentElement.dataset.theme = t;
+    })();
+    // iOS 主屏幕 + black-translucent：100vh 偏矮导致底部留白，用屏幕真实高度修正
+    (function () {
+      var isIOS = /iPhone|iPod/.test(navigator.userAgent);
+      var standalone = navigator.standalone === true || (window.matchMedia && matchMedia("(display-mode: standalone)").matches);
+      if (!isIOS || !standalone) return;
+      var root = document.documentElement;
+      function fit() {
+        var landscape = Math.abs(window.orientation || 0) === 90 || innerWidth > innerHeight;
+        var full = landscape ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
+        root.style.setProperty("--app-h", Math.max(full, innerHeight) + "px");
+      }
+      fit();
+      addEventListener("resize", fit);
+      addEventListener("orientationchange", function () { setTimeout(fit, 300); });
+    })();
+  </script>
+  <script src="js/sync.js"></script>
+  <script src="js/docsync.js"></script>
+  <script type="importmap">{ "imports": { "three": "./js/vendor/three.module.min.js" } }</script>
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <canvas id="gl" aria-label="游戏画面"></canvas>
+
+  <!-- 加载 -->
+  <section class="screen" id="loading">
+    <div class="logo"><span>泡泡</span><span>突击</span></div>
+    <div class="load-bar"><i id="loadFill"></i></div>
+    <p class="load-text" id="loadText">正在吹泡泡…</p>
+  </section>
+
+  <!-- 主页 -->
+  <section class="screen" id="home" hidden>
+    <div class="home-card">
+      <div class="logo big"><span>泡泡</span><span>突击</span></div>
+      <p class="tagline">糖果岛闯进了一群捣蛋的坏蛋仔！拿起泡泡枪，守住十波进攻，打败蛋仔大王。</p>
+      <div class="seg level-seg" id="levelSeg" role="group" aria-label="地图">
+        <button type="button" data-level="island">🏝 糖果岛</button>
+        <button type="button" data-level="sky">☁️ 云朵糖果城</button>
+      </div>
+      <p class="level-desc" id="levelDesc"></p>
+      <div class="seg" id="diffSeg" role="group" aria-label="难度">
+        <button type="button" data-diff="easy">轻松</button>
+        <button type="button" data-diff="normal">普通</button>
+        <button type="button" data-diff="hard">困难</button>
+      </div>
+      <p class="best" id="bestTxt"></p>
+      <button class="big-btn" type="button" id="btnPlay">开始游戏</button>
+      <div class="row">
+        <button class="btn" type="button" id="btnSettings">设置</button>
+        <button class="btn" type="button" id="btnHelp">操作说明</button>
+      </div>
+      <p class="pad-hint" id="padHint" hidden>🎮 已连接手柄：按 A 开始</p>
+    </div>
+    <p class="credit">场景和枪械模型：Kenney（CC0，已改色）</p>
+  </section>
+
+  <!-- 游戏中 HUD -->
+  <section id="hud" hidden>
+    <div class="hud-top">
+      <div class="hud-wave"><b id="waveTxt">第 1 波</b><span id="leftTxt"></span></div>
+      <div class="hud-score"><b id="scoreTxt">0</b><span id="comboTxt"></span></div>
+      <button class="icon-btn" type="button" id="pauseBtn" aria-label="暂停">❚❚</button>
+    </div>
+    <div class="boss" id="bossBar" hidden><span>蛋仔大王</span><div class="boss-track"><i id="bossFill"></i></div></div>
+    <div class="crosshair" id="cross"><i></i><i></i><i></i><i></i></div>
+    <div class="hitmark" id="hitmark"><i></i><i></i><i></i><i></i></div>
+    <div class="banner" id="banner"></div>
+    <div class="fever" id="feverTag" hidden>★ 糖果狂热</div>
+    <div class="hud-hp"><span class="heart">❤</span><div class="hp-track"><i id="hpFill"></i></div><b id="hpTxt">100</b></div>
+    <div class="hud-gun">
+      <div class="gun-name" id="gunName"></div>
+      <div class="ammo"><b id="ammoTxt">12</b><span id="magTxt">/12</span></div>
+      <div class="reload" id="reloadBar"><i></i></div>
+      <div class="slots" id="slots"></div>
+    </div>
+    <div class="vignette" id="vignette"></div>
+    <div class="dmgdir" id="dmgDir"></div>
+    <div class="numbers" id="numbers"></div>
+    <div class="lock-tip" id="lockTip" hidden>点击画面开始 · Esc 暂停</div>
+  </section>
+
+  <!-- 触屏操作 -->
+  <section id="touch" hidden>
+    <div class="zone left" id="joyZone"></div>
+    <div class="zone right" id="lookZone"></div>
+    <div class="joy" id="joy"><i id="joyKnob"></i></div>
+    <button class="tbtn fire" type="button" id="tFire" aria-label="开火">开火</button>
+    <button class="tbtn fire2" type="button" id="tFire2" aria-label="开火">●</button>
+    <button class="tbtn aim" type="button" id="tAim" aria-label="瞄准">瞄准</button>
+    <button class="tbtn jump" type="button" id="tJump" aria-label="跳跃">跳</button>
+    <button class="tbtn t-reload" type="button" id="tReload" aria-label="换弹">换弹</button>
+    <button class="tbtn t-switch" type="button" id="tSwitch" aria-label="切换武器">换枪</button>
+  </section>
+
+  <!-- 暂停 -->
+  <section class="screen dim" id="pause" hidden>
+    <div class="panel">
+      <h2>暂停</h2>
+      <button class="big-btn" type="button" id="btnResume">继续</button>
+      <div class="row">
+        <button class="btn" type="button" id="btnPauseSettings">设置</button>
+        <button class="btn" type="button" id="btnRestart">重新开始</button>
+        <button class="btn" type="button" id="btnQuit">回主页</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 结算 -->
+  <section class="screen dim" id="over" hidden>
+    <div class="panel">
+      <div class="badge" id="overBadge"></div>
+      <h2 id="overTitle"></h2>
+      <div class="stats" id="overStats"></div>
+      <p class="best" id="overBest"></p>
+      <button class="big-btn" type="button" id="btnAgain">再来一局</button>
+      <button class="btn" type="button" id="btnHome">回主页</button>
+    </div>
+  </section>
+
+  <!-- 设置 -->
+  <section class="screen dim top" id="settings" hidden>
+    <div class="panel wide">
+      <div class="panel-head"><h2>设置</h2><button class="btn sm" type="button" id="btnSetClose">完成</button></div>
+      <div id="setList"></div>
+    </div>
+  </section>
+
+  <!-- 操作说明 -->
+  <section class="screen dim top" id="help" hidden>
+    <div class="panel wide">
+      <div class="panel-head"><h2>操作说明</h2><button class="btn sm" type="button" id="btnHelpClose">知道了</button></div>
+      <div class="help">
+        <h3>电脑</h3>
+        <p><kbd>W A S D</kbd> 移动　<kbd>Shift</kbd> 冲刺　<kbd>空格</kbd> 跳　鼠标转视角<br>
+           <kbd>左键</kbd> 开火　<kbd>右键</kbd> 瞄准　<kbd>R</kbd> 换弹　<kbd>1</kbd>–<kbd>4</kbd> / 滚轮 换枪　<kbd>Esc</kbd> 暂停</p>
+        <h3>手机（请横屏）</h3>
+        <p>左半屏任意位置按住拖动 = 移动（推到底自动冲刺）；右半屏拖动 = 转视角；
+           按住「开火」也能边打边拖。默认开启自动开火和辅助瞄准，准星扫到坏蛋仔就会自动射击。设置里可以开陀螺仪瞄准。</p>
+        <h3>手柄（Xbox / PlayStation / MFi）</h3>
+        <p>左摇杆移动（按下冲刺）、右摇杆视角、RT 开火、LT 瞄准、A 跳、X 换弹、Y / LB / RB 换枪、菜单键暂停。
+           iPhone、iPad 也支持：先在系统蓝牙里配对，进游戏后按任意键唤醒。</p>
+        <h3>小技巧</h3>
+        <p>打坏蛋仔的脑门（上半身）是暴击；连续击杀会叠连击倍率；弹簧能把你弹上高台；
+           ★ 星星是「糖果狂热」（伤害翻倍、射速更快），❤ 爱心回血。第 3、5、7 波开始前会拿到新武器。</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="screen rotate" id="rotate" hidden><div class="phone">📱</div><p>请把手机横过来玩</p></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <noscript><p style="padding:2rem;text-align:center">需要启用 JavaScript 才能运行。</p></noscript>
+</body>
+</html>
